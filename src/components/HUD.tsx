@@ -115,10 +115,6 @@ export function HUD({
   onLeaveRoom,
 }: HUDProps) {
   const [tick, setTick] = useState(0);
-  const [nameInput, setNameInput] = useState("");
-  const [nameError, setNameError] = useState("");
-  const [isEditingName, setIsEditingName] = useState(false);
-  const inputRef = useRef<HTMLInputElement>(null);
   const isSurvival = config?.gameMode === "survival";
   const humans = players.filter((p) => !p.isZombie);
   const zombies = players.filter((p) => p.isZombie);
@@ -132,7 +128,6 @@ export function HUD({
       )
     : null;
   const isZombie = localPlayer?.isZombie ?? false;
-  const currentName = localPlayer?.name ?? "Player";
   const roundActive = config?.roundActive ?? false;
 
   const showAbilityBar = isZombie && roundActive && !isSurvival;
@@ -182,42 +177,6 @@ export function HUD({
     const id = setInterval(() => setTick((t) => t + 1), 1000);
     return () => clearInterval(id);
   }, [showScoreboard, countdownSec]);
-
-  const handleStartEditing = () => {
-    setNameInput(currentName === "Player" ? "" : currentName);
-    setNameError("");
-    setIsEditingName(true);
-    setTimeout(() => inputRef.current?.focus(), 0);
-  };
-
-  const handleSubmitName = () => {
-    const trimmed = nameInput.trim();
-    if (!trimmed) {
-      setIsEditingName(false);
-      return;
-    }
-    const taken = players.some(
-      (p) =>
-        localIdentity &&
-        p.identity.toHexString() !== localIdentity.toHexString() &&
-        p.name.toLowerCase() === trimmed.toLowerCase(),
-    );
-    if (taken) {
-      setNameError("Name already taken");
-      return;
-    }
-    if (connection) {
-      connection.reducers.setName({ name: trimmed });
-    }
-    setNameError("");
-    setIsEditingName(false);
-  };
-
-  const handleKeyDown = (e: React.KeyboardEvent) => {
-    e.stopPropagation();
-    if (e.key === "Enter") handleSubmitName();
-    if (e.key === "Escape") setIsEditingName(false);
-  };
 
   const handleBoostClick = () => {
     if (!connection || !abilityReady) return;
@@ -284,77 +243,20 @@ export function HUD({
         </div>
       )}
       <div className="hud-stats">
-        <span className="hud-stat">Humans: {humanCount}</span>
-        <span className="hud-stat">Zombies: {zombieCount}</span>
-        <span className="hud-stat">
-          {roundActive
-            ? `Time left: ${timeLeftStr}`
-            : `Round timer: ${roundElapsedSec}s`}
+        <span className="hud-stat hud-stat-humans">
+          <span className="hud-stat-label">Humans</span>
+          <span className="hud-stat-value">{humanCount}</span>
         </span>
-      </div>
-      <div className={`hud-role ${isZombie ? "zombie" : "human"}`}>
-        {isZombie ? (
-          <>
-            YOU ARE A ZOMBIE
-            <span className="hud-role-tagline">Eat humans!</span>
-          </>
-        ) : (
-          <>
-            YOU ARE A HUMAN
-            <span className="hud-role-tagline">Run! Don't turn green</span>
-          </>
-        )}
-      </div>
-
-      <div className="hud-name">
-        {isEditingName ? (
-          <div className="hud-name-form">
-            <input
-              ref={inputRef}
-              className="hud-name-input"
-              type="text"
-              maxLength={32}
-              value={nameInput}
-              onChange={(e) => {
-                setNameInput(e.target.value);
-                setNameError("");
-              }}
-              onKeyDown={handleKeyDown}
-              placeholder="Enter your name..."
-            />
-            <button className="hud-name-btn" onClick={handleSubmitName}>
-              Set
-            </button>
-            <button
-              className="hud-name-btn hud-name-cancel"
-              onClick={() => setIsEditingName(false)}
-            >
-              Cancel
-            </button>
-            {nameError && <div className="hud-name-error">{nameError}</div>}
-          </div>
-        ) : (
-          <div className="hud-name-row">
-            <button className="hud-name-display" onClick={handleStartEditing}>
-              {currentName} <span className="hud-name-edit-icon">&#9998;</span>
-            </button>
-            {onVoiceToggle && (
-              <button
-                type="button"
-                className={`hud-voice-btn ${voiceEnabled ? 'hud-voice-on' : 'hud-voice-off'}`}
-                onClick={onVoiceToggle}
-                title={voiceEnabled ? 'Voice chat on' : 'Voice chat off'}
-                aria-label={voiceEnabled ? 'Turn voice chat off' : 'Turn voice chat on'}
-              >
-                <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden>
-                  <path d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3z" />
-                  <path d="M17 11c0 2.76-2.24 5-5 5s-5-2.24-5-5H5c0 3.53 2.61 6.43 6 6.92V21h2v-3.08c3.39-.49 6-3.39 6-6.92h-2z" />
-                </svg>
-                {!voiceEnabled && <span className="hud-voice-slash" />}
-              </button>
-            )}
-          </div>
-        )}
+        <span className="hud-stat hud-stat-zombies">
+          <span className="hud-stat-label">Zombies</span>
+          <span className="hud-stat-value">{zombieCount}</span>
+        </span>
+        <span className="hud-stat hud-stat-timer">
+          <span className="hud-stat-label">{roundActive ? "Time left" : "Round timer"}</span>
+          <span className="hud-stat-value">
+            {roundActive ? timeLeftStr : `${roundElapsedSec}s`}
+          </span>
+        </span>
       </div>
 
       {showScoreboard && (

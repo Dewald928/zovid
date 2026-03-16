@@ -7,6 +7,8 @@ import { createGameConfig } from './game/config';
 import Phaser from 'phaser';
 import { HUD, fireBoostActivated } from './components/HUD';
 import { DonationPanel } from './components/DonationPanel';
+import { PlayerNameSetting } from './components/PlayerNameSetting';
+import { RoleRevealOverlay } from './components/RoleRevealOverlay';
 import { useProximityVoice } from './voice/useProximityVoice';
 
 function App() {
@@ -195,7 +197,7 @@ function App() {
               onClick={() => connection?.reducers.joinRoom({ mode: 'vs_humans' })}
             >
               <span className="app-menu-btn-label">Vs Humans</span>
-              <span className="app-menu-btn-desc">Multiplayer — infect or survive</span>
+              <span className="app-menu-btn-desc">Run from other players</span>
             </button>
             <button
               type="button"
@@ -203,7 +205,7 @@ function App() {
               onClick={() => connection?.reducers.joinRoom({ mode: 'vs_bots' })}
             >
               <span className="app-menu-btn-label">Vs Bots</span>
-              <span className="app-menu-btn-desc">Multiplayer survival — endless zombie waves</span>
+              <span className="app-menu-btn-desc">Run from bots</span>
             </button>
             <button
               type="button"
@@ -214,6 +216,11 @@ function App() {
               <span className="app-menu-btn-desc">Weapons, health, friendly fire — more zombies</span>
             </button>
           </div>
+          <PlayerNameSetting
+            connection={connection ?? null}
+            identity={identity ?? null}
+            players={(players ?? []) as readonly import('./module_bindings/types').Player[]}
+          />
         </div>
         <DonationPanel />
       </div>
@@ -231,6 +238,11 @@ function App() {
   return (
     <div className="app">
       <div ref={containerRef} id="phaser-game" className="app-game" />
+      <RoleRevealOverlay
+        isZombie={isZombie}
+        roundActive={roundActive}
+        roundStartMicros={config?.roundStartMicros ?? null}
+      />
       <HUD
         players={roomPlayers}
         config={config}

@@ -212,6 +212,38 @@
   font-weight: 500;
 }
 
+/* Player name setting on main menu */
+.app-menu-name {
+  margin-top: 2rem;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+.app-menu-name-form {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.app-menu-name-input {
+  width: 180px;
+}
+.app-menu-name-display {
+  background: rgba(0, 0, 0, 0.4);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 6px;
+  color: #fff;
+  font-size: 0.95rem;
+  padding: 0.4rem 0.9rem;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+.app-menu-name-display:hover {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.4);
+}
+
 /* Voice toggle — inline next to name */
 .hud-name-row {
   display: flex;
@@ -516,16 +548,69 @@
   }
 }
 
+/* Stats and timer — pill badges, color-coded */
 .hud-stats {
   display: flex;
-  gap: 1.5rem;
-  font-size: 1.1rem;
-  color: #fff;
-  text-shadow: 0 0 4px #000, 0 1px 2px #000;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
 }
 
 .hud-stat {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.4rem;
+  font-family: "Share Tech Mono", "Consolas", monospace;
+  padding: 0.35rem 0.75rem;
+  border-radius: 999px;
+  font-size: 0.95rem;
   font-weight: 600;
+  letter-spacing: 0.04em;
+  background: rgba(0, 0, 0, 0.5);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.2),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.hud-stat-label {
+  color: rgba(255, 255, 255, 0.75);
+  font-weight: 500;
+  text-transform: uppercase;
+  font-size: 0.7rem;
+  letter-spacing: 0.08em;
+}
+
+.hud-stat-value {
+  color: #fff;
+  text-shadow: 0 0 8px currentColor;
+  font-variant-numeric: tabular-nums;
+}
+
+.hud-stat-humans {
+  border-color: rgba(68, 136, 255, 0.35);
+}
+.hud-stat-humans .hud-stat-value {
+  color: #6ba3ff;
+  text-shadow: 0 0 10px rgba(68, 136, 255, 0.5);
+}
+
+.hud-stat-zombies {
+  border-color: rgba(68, 255, 68, 0.35);
+}
+.hud-stat-zombies .hud-stat-value {
+  color: #5eff5e;
+  text-shadow: 0 0 10px rgba(68, 255, 68, 0.5);
+}
+
+.hud-stat-timer {
+  border-color: rgba(255, 255, 255, 0.25);
+}
+.hud-stat-timer .hud-stat-value {
+  color: #fff;
+  font-size: 1.05rem;
+  letter-spacing: 0.06em;
+  text-shadow: 0 0 12px rgba(255, 255, 255, 0.4);
 }
 
 /* Ping (RTT) — bottom-left, desktop only */
@@ -578,6 +663,51 @@
   text-shadow: 0 0 8px #44ff44;
 }
 
+/* Cinematic role reveal — center screen, fade in/out on load or role change */
+.role-reveal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+.role-reveal-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+  text-align: center;
+  padding: 1.5rem 2rem;
+}
+.role-reveal-label {
+  font-size: clamp(1.5rem, 5vw, 2.5rem);
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.15em;
+  text-shadow: 0 0 30px currentColor;
+}
+.role-reveal-tagline {
+  font-size: clamp(0.85rem, 2.5vw, 1.1rem);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  opacity: 0.95;
+}
+.role-reveal-human {
+  color: #4488ff;
+  text-shadow: 0 0 8px #4488ff;
+}
+.role-reveal-human .role-reveal-label {
+  text-shadow: 0 0 20px rgba(68, 136, 255, 0.8), 0 0 40px rgba(68, 136, 255, 0.4);
+}
+.role-reveal-zombie {
+  color: #44ff44;
+}
+.role-reveal-zombie .role-reveal-label {
+  text-shadow: 0 0 20px rgba(68, 255, 68, 0.8), 0 0 40px rgba(68, 255, 68, 0.4);
+}
+
 .hud-scoreboard {
   pointer-events: auto;
   margin-top: 2rem;
@@ -628,6 +758,16 @@
 .hud-name-display:hover {
   background: rgba(255, 255, 255, 0.15);
   border-color: rgba(255, 255, 255, 0.4);
+}
+
+.hud-name-display-readonly {
+  background: rgba(0, 0, 0, 0.5);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 6px;
+  color: #fff;
+  font-size: 0.95rem;
+  padding: 0.3rem 0.75rem;
+  display: inline-block;
 }
 
 .hud-name-edit-icon {

@@ -1,8 +1,8 @@
-import Phaser from 'phaser';
-import { getConnection, getGameState, getLocalIdentity } from '../stdbBridge';
-import { VirtualJoystick } from '../VirtualJoystick';
-import { FireJoystick } from '../FireJoystick';
-import { fireBoostActivated } from '../../components/HUD';
+import Phaser from "phaser";
+import { getConnection, getGameState, getLocalIdentity } from "../stdbBridge";
+import { VirtualJoystick } from "../VirtualJoystick";
+import { FireJoystick } from "../FireJoystick";
+import { fireBoostActivated } from "../../components/HUD";
 
 const PLAYER_SIZE = 32;
 const PLAYER_HALF = PLAYER_SIZE / 2;
@@ -23,7 +23,7 @@ const GRID_COLOR = 0x224428;
 const GRID_SPACING = 200;
 const DECOR_COLOR_1 = 0x1e3a24;
 const DECOR_COLOR_2 = 0x162c1a;
-const FOG_ALPHA = 0.95;
+const FOG_ALPHA = 0.99;
 const OBSTACLE_DEPTH = 50;
 const BUILDING_FILL = 0x4a4a4a;
 const BUILDING_BORDER = 0x666666;
@@ -48,8 +48,8 @@ export class MainScene extends Phaser.Scene {
   private lastMapW = 0;
   private lastMapH = 0;
   private lastObstacleCount = -1;
-  private lastObstacleIdSig = '';
-  private lastRoundNumber: string = '';
+  private lastObstacleIdSig = "";
+  private lastRoundNumber: string = "";
   private joystick: VirtualJoystick | null = null;
   private fireJoystick: FireJoystick | null = null;
   // Survival mode: health bars, blood decals, muzzle flash
@@ -81,12 +81,17 @@ export class MainScene extends Phaser.Scene {
   private lastAimSet = false;
 
   constructor() {
-    super({ key: 'MainScene' });
+    super({ key: "MainScene" });
   }
 
-  private drawArena(g: Phaser.GameObjects.Graphics, w: number, h: number): void {
+  private drawArena(
+    g: Phaser.GameObjects.Graphics,
+    w: number,
+    h: number,
+  ): void {
     g.clear();
-    const hash = (a: number, b: number) => ((a * 2654435761) ^ (b * 2246822519)) >>> 0;
+    const hash = (a: number, b: number) =>
+      ((a * 2654435761) ^ (b * 2246822519)) >>> 0;
 
     g.fillStyle(ARENA_FILL, 1);
     g.fillRect(0, 0, w, h);
@@ -97,10 +102,15 @@ export class MainScene extends Phaser.Scene {
       for (let py = 0; py < h; py += patchSize) {
         const s = hash(px + 7, py + 13);
         const col = patchColors[s % patchColors.length];
-        const alpha = 0.25 + (((s >> 4) % 30) / 100);
+        const alpha = 0.25 + ((s >> 4) % 30) / 100;
         const inset = (s >> 10) % 20;
         g.fillStyle(col, alpha);
-        g.fillRect(px + inset, py + inset, patchSize - inset * 2, patchSize - inset * 2);
+        g.fillRect(
+          px + inset,
+          py + inset,
+          patchSize - inset * 2,
+          patchSize - inset * 2,
+        );
       }
     }
 
@@ -169,31 +179,38 @@ export class MainScene extends Phaser.Scene {
 
   private drawObstacles(
     g: Phaser.GameObjects.Graphics,
-    obstacles: Array<{ x: number; y: number; width: number; height: number; obstacleType: string }>
+    obstacles: Array<{
+      x: number;
+      y: number;
+      width: number;
+      height: number;
+      obstacleType: string;
+    }>,
   ): void {
     g.clear();
-    const hash = (a: number, b: number) => ((a * 2654435761) ^ (b * 2246822519)) >>> 0;
+    const hash = (a: number, b: number) =>
+      ((a * 2654435761) ^ (b * 2246822519)) >>> 0;
     for (const o of obstacles) {
       const left = o.x - o.width / 2;
       const top = o.y - o.height / 2;
-      if (o.obstacleType === 'building_wall') {
+      if (o.obstacleType === "building_wall") {
         g.fillStyle(BUILDING_FILL, 1);
         g.fillRect(left, top, o.width, o.height);
         g.lineStyle(1, BUILDING_BORDER, 1);
         g.strokeRect(left, top, o.width, o.height);
-      } else if (o.obstacleType === 'ruin') {
+      } else if (o.obstacleType === "ruin") {
         const alpha = 0.7 + (hash(Math.floor(o.x), Math.floor(o.y)) % 21) / 100;
         g.fillStyle(RUIN_FILL, alpha);
         g.fillRect(left, top, o.width, o.height);
         g.lineStyle(1, RUIN_BORDER, 0.9);
         g.strokeRect(left, top, o.width, o.height);
         for (let r = 0; r < 4; r++) {
-          const rx = left + (hash(r, Math.floor(o.y)) % 100) / 100 * o.width;
-          const ry = top + (hash(Math.floor(o.x), r) % 100) / 100 * o.height;
+          const rx = left + ((hash(r, Math.floor(o.y)) % 100) / 100) * o.width;
+          const ry = top + ((hash(Math.floor(o.x), r) % 100) / 100) * o.height;
           g.fillStyle(0x3a3020, 0.5);
           g.fillCircle(rx, ry, 1.5);
         }
-      } else if (o.obstacleType === 'tree') {
+      } else if (o.obstacleType === "tree") {
         const radius = o.width / 2;
         g.fillStyle(TREE_FILL, 1);
         g.fillCircle(o.x, o.y, radius);
@@ -203,12 +220,27 @@ export class MainScene extends Phaser.Scene {
     }
   }
 
-  private drawMinimapBorder(x: number, y: number, size: number, pad: number): void {
+  private drawMinimapBorder(
+    x: number,
+    y: number,
+    size: number,
+    pad: number,
+  ): void {
     this.minimapBorder.clear();
     this.minimapBorder.lineStyle(2, 0xcc3333, 0.9);
-    this.minimapBorder.strokeRect(x - pad, y - pad, size + pad * 2, size + pad * 2);
+    this.minimapBorder.strokeRect(
+      x - pad,
+      y - pad,
+      size + pad * 2,
+      size + pad * 2,
+    );
     this.minimapBorder.lineStyle(1, 0xff5555, 0.5);
-    this.minimapBorder.strokeRect(x - pad - 1, y - pad - 1, size + pad * 2 + 2, size + pad * 2 + 2);
+    this.minimapBorder.strokeRect(
+      x - pad - 1,
+      y - pad - 1,
+      size + pad * 2 + 2,
+      size + pad * 2 + 2,
+    );
   }
 
   create(): void {
@@ -242,25 +274,30 @@ export class MainScene extends Phaser.Scene {
     this.lastMapH = mapH;
 
     if (this.input.keyboard) {
-      const keys = this.input.keyboard.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT') as Record<string, Phaser.Input.Keyboard.Key> & {
+      const keys = this.input.keyboard.addKeys(
+        "W,A,S,D,UP,DOWN,LEFT,RIGHT",
+      ) as Record<string, Phaser.Input.Keyboard.Key> & {
         W: Phaser.Input.Keyboard.Key;
         A: Phaser.Input.Keyboard.Key;
         S: Phaser.Input.Keyboard.Key;
         D: Phaser.Input.Keyboard.Key;
       };
-      this.registry.set('moveKeys', keys);
-      const spaceKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.SPACE);
-      this.registry.set('abilityKey', spaceKey);
+      this.registry.set("moveKeys", keys);
+      const spaceKey = this.input.keyboard.addKey(
+        Phaser.Input.Keyboard.KeyCodes.SPACE,
+      );
+      this.registry.set("abilityKey", spaceKey);
     } else {
-      this.registry.set('moveKeys', null);
-      this.registry.set('abilityKey', null);
+      this.registry.set("moveKeys", null);
+      this.registry.set("abilityKey", null);
     }
 
     // Fog sprite: dark everywhere with gradient vision hole in center
     // Size it to cover the full screen even on large desktops (generous size in all directions)
-    const fogW = Math.max(this.scale.width, this.scale.height) * 4 + FOG_RADIUS * 2;
+    const fogW =
+      Math.max(this.scale.width, this.scale.height) * 4 + FOG_RADIUS * 2;
     const fogDim = Math.min(fogW, 12000);
-    const fogTex = this.textures.createCanvas('fogTex', fogDim, fogDim);
+    const fogTex = this.textures.createCanvas("fogTex", fogDim, fogDim);
     const ctx = fogTex!.getContext();
     const fcx = fogDim / 2;
     const fcy = fogDim / 2;
@@ -268,23 +305,23 @@ export class MainScene extends Phaser.Scene {
     ctx.fillStyle = `rgba(0, 0, 0, ${FOG_ALPHA})`;
     ctx.fillRect(0, 0, fogDim, fogDim);
 
-    ctx.globalCompositeOperation = 'destination-out';
+    ctx.globalCompositeOperation = "destination-out";
     const grad = ctx.createRadialGradient(fcx, fcy, 0, fcx, fcy, FOG_RADIUS);
-    grad.addColorStop(0, 'rgba(0, 0, 0, 1)');
-    grad.addColorStop(0.3, 'rgba(0, 0, 0, 0.98)');
-    grad.addColorStop(0.55, 'rgba(0, 0, 0, 0.7)');
-    grad.addColorStop(0.75, 'rgba(0, 0, 0, 0.25)');
-    grad.addColorStop(0.9, 'rgba(0, 0, 0, 0.05)');
-    grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    grad.addColorStop(0, "rgba(0, 0, 0, 1)");
+    grad.addColorStop(0.3, "rgba(0, 0, 0, 0.98)");
+    grad.addColorStop(0.55, "rgba(0, 0, 0, 0.7)");
+    grad.addColorStop(0.75, "rgba(0, 0, 0, 0.25)");
+    grad.addColorStop(0.9, "rgba(0, 0, 0, 0.05)");
+    grad.addColorStop(1, "rgba(0, 0, 0, 0)");
     ctx.fillStyle = grad;
     ctx.beginPath();
     ctx.arc(fcx, fcy, FOG_RADIUS, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalCompositeOperation = "source-over";
     fogTex!.refresh();
 
-    this.fogSprite = this.add.image(0, 0, 'fogTex');
+    this.fogSprite = this.add.image(0, 0, "fogTex");
     this.fogSprite.setDepth(1000);
     this.fogSprite.setVisible(false);
 
@@ -294,7 +331,7 @@ export class MainScene extends Phaser.Scene {
     const mmY = 10 + mmPad;
 
     this.minimapCam = this.cameras.add(mmX, mmY, mmSize, mmSize);
-    this.minimapCam.setBackgroundColor('rgba(0, 0, 0, 0.5)');
+    this.minimapCam.setBackgroundColor("rgba(0, 0, 0, 0.5)");
     this.minimapCam.centerOn(mapW / 2, mapH / 2);
     this.minimapCam.setZoom(mmSize / Math.max(mapW, mapH));
     this.minimapCam.setVisible(false);
@@ -316,23 +353,36 @@ export class MainScene extends Phaser.Scene {
     }
 
     // Survival: fire on click/tap and hold mouse to shoot continuously (aim at pointer)
-    this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
+    this.input.on("pointerdown", (pointer: Phaser.Input.Pointer) => {
       if (this.fireJoystick?.isInZone(pointer.x, pointer.y)) return;
       if (this.joystick?.isInZone(pointer.x, pointer.y)) return;
       const { config } = getGameState();
-      if (config?.gameMode === 'survival') this.canvasShootHeld = true;
+      if (config?.gameMode === "survival") this.canvasShootHeld = true;
       this.tryFireAtWorld(pointer.x, pointer.y);
     });
-    this.input.on('pointerup', () => { this.canvasShootHeld = false; });
-    this.input.on('pointerout', () => { this.canvasShootHeld = false; });
+    this.input.on("pointerup", () => {
+      this.canvasShootHeld = false;
+    });
+    this.input.on("pointerout", () => {
+      this.canvasShootHeld = false;
+    });
   }
 
   private tryFireAtWorld(screenX: number, screenY: number): void {
     const { players, config } = getGameState();
     const conn = getConnection();
     const localHex = getLocalIdentity();
-    const me = localHex ? players?.find((p) => p.identity.toHexString() === localHex) : null;
-    if (!conn || !me || config?.gameMode !== 'survival' || !config?.roundActive || me.health <= 0) return;
+    const me = localHex
+      ? players?.find((p) => p.identity.toHexString() === localHex)
+      : null;
+    if (
+      !conn ||
+      !me ||
+      config?.gameMode !== "survival" ||
+      !config?.roundActive ||
+      me.health <= 0
+    )
+      return;
     const nowMicros = BigInt(Date.now()) * 1000n;
     if (nowMicros < me.weaponCooldownUntilMicros) return;
     const world = this.cameras.main.getWorldPoint(screenX, screenY);
@@ -362,8 +412,17 @@ export class MainScene extends Phaser.Scene {
     const { players, config } = getGameState();
     const conn = getConnection();
     const localHex = getLocalIdentity();
-    const me = localHex ? players?.find((p) => p.identity.toHexString() === localHex) : null;
-    if (!conn || !me || config?.gameMode !== 'survival' || !config?.roundActive || me.health <= 0) return;
+    const me = localHex
+      ? players?.find((p) => p.identity.toHexString() === localHex)
+      : null;
+    if (
+      !conn ||
+      !me ||
+      config?.gameMode !== "survival" ||
+      !config?.roundActive ||
+      me.health <= 0
+    )
+      return;
     const nowMicros = BigInt(Date.now()) * 1000n;
     if (nowMicros < me.weaponCooldownUntilMicros) return;
 
@@ -379,14 +438,17 @@ export class MainScene extends Phaser.Scene {
     const tipX = this.muzzleFlashX;
     const tipY = this.muzzleFlashY;
     this.bulletTracerFrom = { x: tipX, y: tipY };
-    this.bulletTracerTo = { x: tipX + ux * MainScene.WEAPON_RANGE_VISUAL, y: tipY + uy * MainScene.WEAPON_RANGE_VISUAL };
+    this.bulletTracerTo = {
+      x: tipX + ux * MainScene.WEAPON_RANGE_VISUAL,
+      y: tipY + uy * MainScene.WEAPON_RANGE_VISUAL,
+    };
     this.bulletTracerUntil = this.time.now + 120;
     conn.reducers.fireWeapon({ targetX, targetY });
   }
 
   /** Bottom-left screen zone for boost on touch devices; works with joystick (bottom-right) for multi-touch. */
   private setupTouchBoostZone(): void {
-    this.input.on('pointerdown', (ptr: Phaser.Input.Pointer) => {
+    this.input.on("pointerdown", (ptr: Phaser.Input.Pointer) => {
       if (!this.isInBoostZone(ptr.x, ptr.y)) return;
       this.tryFireBoost();
     });
@@ -410,9 +472,9 @@ export class MainScene extends Phaser.Scene {
         }
       }
     };
-    canvas.addEventListener('touchstart', handler, { passive: false });
+    canvas.addEventListener("touchstart", handler, { passive: false });
     this.events.once(Phaser.Scenes.Events.DESTROY, () => {
-      canvas.removeEventListener('touchstart', handler);
+      canvas.removeEventListener("touchstart", handler);
     });
   }
 
@@ -420,7 +482,9 @@ export class MainScene extends Phaser.Scene {
     const conn = getConnection();
     const { players, config } = getGameState();
     const localHex = getLocalIdentity();
-    const me = localHex ? players.find((p) => p.identity.toHexString() === localHex) : null;
+    const me = localHex
+      ? players.find((p) => p.identity.toHexString() === localHex)
+      : null;
     if (!conn || !me?.isZombie || !config?.roundActive) return;
     const nowMicros = BigInt(Date.now()) * 1000n;
     if (me.abilityCooldownUntilMicros > nowMicros) return;
@@ -475,7 +539,10 @@ export class MainScene extends Phaser.Scene {
     const dx = ax - bx;
     const dy = ay - by;
     const dSq = dx * dx + dy * dy;
-    if (dSq >= MainScene.MIN_CENTER_DIST * MainScene.MIN_CENTER_DIST || dSq < 1e-6) {
+    if (
+      dSq >= MainScene.MIN_CENTER_DIST * MainScene.MIN_CENTER_DIST ||
+      dSq < 1e-6
+    ) {
       return { x: ax, y: ay };
     }
     const d = Math.sqrt(dSq);
@@ -487,11 +554,16 @@ export class MainScene extends Phaser.Scene {
 
   private addBloodDecal(x: number, y: number): void {
     this.bloodDecals.push({ x, y, createdAt: this.time.now });
-    if (this.bloodDecals.length > this.MAX_BLOOD_DECALS) this.bloodDecals.shift();
+    if (this.bloodDecals.length > this.MAX_BLOOD_DECALS)
+      this.bloodDecals.shift();
   }
 
   private drawHealthBars(
-    players: Array<{ identity: { toHexString: () => string }; health: number; maxHealth: number }>,
+    players: Array<{
+      identity: { toHexString: () => string };
+      health: number;
+      maxHealth: number;
+    }>,
     botZombies: Array<{ id: bigint; health: number; maxHealth: number }>,
   ): void {
     this.healthBarGraphics.clear();
@@ -504,9 +576,19 @@ export class MainScene extends Phaser.Scene {
       if (!rect || (p.maxHealth && p.maxHealth <= 0)) continue;
       const frac = Math.max(0, p.health / (p.maxHealth || 1));
       this.healthBarGraphics.fillStyle(0x333333, 0.9);
-      this.healthBarGraphics.fillRect(rect.x - barW / 2, rect.y - pad - barH, barW, barH);
+      this.healthBarGraphics.fillRect(
+        rect.x - barW / 2,
+        rect.y - pad - barH,
+        barW,
+        barH,
+      );
       this.healthBarGraphics.fillStyle(0x44aa44, 0.95);
-      this.healthBarGraphics.fillRect(rect.x - barW / 2, rect.y - pad - barH, barW * frac, barH);
+      this.healthBarGraphics.fillRect(
+        rect.x - barW / 2,
+        rect.y - pad - barH,
+        barW * frac,
+        barH,
+      );
     }
     for (const bz of botZombies) {
       const key = `bot-${bz.id.toString()}`;
@@ -514,16 +596,29 @@ export class MainScene extends Phaser.Scene {
       if (!rect || (bz.maxHealth && bz.maxHealth <= 0)) continue;
       const frac = Math.max(0, bz.health / (bz.maxHealth || 1));
       this.healthBarGraphics.fillStyle(0x333333, 0.9);
-      this.healthBarGraphics.fillRect(rect.x - barW / 2, rect.y - pad - barH, barW, barH);
+      this.healthBarGraphics.fillRect(
+        rect.x - barW / 2,
+        rect.y - pad - barH,
+        barW,
+        barH,
+      );
       this.healthBarGraphics.fillStyle(0xaa4444, 0.95);
-      this.healthBarGraphics.fillRect(rect.x - barW / 2, rect.y - pad - barH, barW * frac, barH);
+      this.healthBarGraphics.fillRect(
+        rect.x - barW / 2,
+        rect.y - pad - barH,
+        barW * frac,
+        barH,
+      );
     }
   }
 
   private drawBloodDecals(): void {
     this.bloodGraphics.clear();
     const now = this.time.now;
-    while (this.bloodDecals.length > 0 && now - this.bloodDecals[0].createdAt > this.BLOOD_FADE_MS) {
+    while (
+      this.bloodDecals.length > 0 &&
+      now - this.bloodDecals[0].createdAt > this.BLOOD_FADE_MS
+    ) {
       this.bloodDecals.shift();
     }
     const radius = 8;
@@ -560,8 +655,11 @@ export class MainScene extends Phaser.Scene {
       this.drawArena(this.arenaGraphics, mapW, mapH);
     }
     const obstacles = getGameState().obstacles ?? [];
-    const roundNumber = config?.roundNumber?.toString() ?? '0';
-    const idSig = obstacles.length > 0 ? `${obstacles.length}-${obstacles[0].id.toString()}` : '0';
+    const roundNumber = config?.roundNumber?.toString() ?? "0";
+    const idSig =
+      obstacles.length > 0
+        ? `${obstacles.length}-${obstacles[0].id.toString()}`
+        : "0";
     const shouldRedraw =
       roundNumber !== this.lastRoundNumber ||
       obstacles.length !== this.lastObstacleCount ||
@@ -573,20 +671,22 @@ export class MainScene extends Phaser.Scene {
       this.drawObstacles(this.obstacleGraphics, obstacles);
     }
 
-    const keys = this.registry.get('moveKeys') as (Record<string, Phaser.Input.Keyboard.Key> & {
-      W: Phaser.Input.Keyboard.Key;
-      A: Phaser.Input.Keyboard.Key;
-      S: Phaser.Input.Keyboard.Key;
-      D: Phaser.Input.Keyboard.Key;
-    }) | null;
+    const keys = this.registry.get("moveKeys") as
+      | (Record<string, Phaser.Input.Keyboard.Key> & {
+          W: Phaser.Input.Keyboard.Key;
+          A: Phaser.Input.Keyboard.Key;
+          S: Phaser.Input.Keyboard.Key;
+          D: Phaser.Input.Keyboard.Key;
+        })
+      | null;
     let dirX = 0;
     let dirY = 0;
     if (keys) {
       const k = keys as Record<string, Phaser.Input.Keyboard.Key | undefined>;
-      if (keys.W?.isDown || k['UP']?.isDown) dirY -= 1;
-      if (keys.S?.isDown || k['DOWN']?.isDown) dirY += 1;
-      if (keys.A?.isDown || k['LEFT']?.isDown) dirX -= 1;
-      if (keys.D?.isDown || k['RIGHT']?.isDown) dirX += 1;
+      if (keys.W?.isDown || k["UP"]?.isDown) dirY -= 1;
+      if (keys.S?.isDown || k["DOWN"]?.isDown) dirY += 1;
+      if (keys.A?.isDown || k["LEFT"]?.isDown) dirX -= 1;
+      if (keys.D?.isDown || k["RIGHT"]?.isDown) dirX += 1;
     }
     if (this.joystick) {
       const jx = this.joystick.getDirX();
@@ -604,7 +704,9 @@ export class MainScene extends Phaser.Scene {
       }
     }
 
-    const abilityKey = this.registry.get('abilityKey') as Phaser.Input.Keyboard.Key | null;
+    const abilityKey = this.registry.get(
+      "abilityKey",
+    ) as Phaser.Input.Keyboard.Key | null;
     const me = this.localIdentityHex
       ? players.find((p) => p.identity.toHexString() === this.localIdentityHex)
       : null;
@@ -624,7 +726,7 @@ export class MainScene extends Phaser.Scene {
       (this.fireJoystick.getDirX() !== 0 || this.fireJoystick.getDirY() !== 0);
     const shootHeld = this.canvasShootHeld || fireJoystickActive;
     if (
-      config?.gameMode === 'survival' &&
+      config?.gameMode === "survival" &&
       config?.roundActive &&
       me &&
       !me.isZombie &&
@@ -638,7 +740,10 @@ export class MainScene extends Phaser.Scene {
           const ptr = this.input.activePointer;
           this.tryFireAtWorld(ptr.x, ptr.y);
         } else if (fireJoystickActive && this.fireJoystick) {
-          this.tryFireInDirection(this.fireJoystick.getDirX(), this.fireJoystick.getDirY());
+          this.tryFireInDirection(
+            this.fireJoystick.getDirX(),
+            this.fireJoystick.getDirY(),
+          );
         }
         this.lastShotTime = this.time.now;
       }
@@ -653,7 +758,11 @@ export class MainScene extends Phaser.Scene {
     const blockers: Array<{ x: number; y: number }> = [];
     if (me) {
       for (const p of players) {
-        if (p.identity.toHexString() === this.localIdentityHex || p.isZombie === me.isZombie) continue;
+        if (
+          p.identity.toHexString() === this.localIdentityHex ||
+          p.isZombie === me.isZombie
+        )
+          continue;
         blockers.push({ x: p.x, y: p.y });
       }
       for (const bz of botZombies) {
@@ -666,10 +775,22 @@ export class MainScene extends Phaser.Scene {
       seen.add(key);
       let rect = this.playerSprites.get(key);
       if (!rect) {
-        rect = this.add.rectangle(p.x, p.y, PLAYER_SIZE, PLAYER_SIZE, p.isZombie ? ZOMBIE_COLOR : HUMAN_COLOR);
+        rect = this.add.rectangle(
+          p.x,
+          p.y,
+          PLAYER_SIZE,
+          PLAYER_SIZE,
+          p.isZombie ? ZOMBIE_COLOR : HUMAN_COLOR,
+        );
         rect.setDepth(100);
         this.playerSprites.set(key, rect);
-        const glow = this.add.rectangle(p.x, p.y, ZOMBIE_BOOST_GLOW_SIZE, ZOMBIE_BOOST_GLOW_SIZE, ZOMBIE_BOOST_GLOW_COLOR);
+        const glow = this.add.rectangle(
+          p.x,
+          p.y,
+          ZOMBIE_BOOST_GLOW_SIZE,
+          ZOMBIE_BOOST_GLOW_SIZE,
+          ZOMBIE_BOOST_GLOW_COLOR,
+        );
         glow.setDepth(99);
         glow.setVisible(false);
         this.playerBoostGlows.set(key, glow);
@@ -685,7 +806,13 @@ export class MainScene extends Phaser.Scene {
         let predY = rect.y + dirY * speed * dt;
         predX = Math.max(0, Math.min(mapW, predX));
         predY = Math.max(0, Math.min(mapH, predY));
-        const clamped = this.clampToNotOverlap(predX, predY, rect.x, rect.y, blockers);
+        const clamped = this.clampToNotOverlap(
+          predX,
+          predY,
+          rect.x,
+          rect.y,
+          blockers,
+        );
         predX = clamped.x;
         predY = clamped.y;
         rect.x = Phaser.Math.Linear(predX, p.x, LOCAL_LERP);
@@ -694,7 +821,11 @@ export class MainScene extends Phaser.Scene {
         rect.x = Phaser.Math.Linear(rect.x, p.x, LERP);
         rect.y = Phaser.Math.Linear(rect.y, p.y, LERP);
       }
-      const color = isLocal(key) ? LOCAL_COLOR : p.isZombie ? ZOMBIE_COLOR : HUMAN_COLOR;
+      const color = isLocal(key)
+        ? LOCAL_COLOR
+        : p.isZombie
+          ? ZOMBIE_COLOR
+          : HUMAN_COLOR;
       rect.setFillStyle(color);
 
       const boostActive = p.isZombie && p.speedBoostUntilMicros > nowMicros;
@@ -707,16 +838,21 @@ export class MainScene extends Phaser.Scene {
       }
 
       let nameText = this.playerNames.get(key);
-      const displayName = p.name || 'Player';
+      const displayName = p.name || "Player";
       if (!nameText) {
-        nameText = this.add.text(rect.x, rect.y - PLAYER_SIZE - 4, displayName, {
-          fontSize: '12px',
-          fontFamily: 'Arial, sans-serif',
-          color: '#ffffff',
-          stroke: '#000000',
-          strokeThickness: 3,
-          align: 'center',
-        });
+        nameText = this.add.text(
+          rect.x,
+          rect.y - PLAYER_SIZE - 4,
+          displayName,
+          {
+            fontSize: "12px",
+            fontFamily: "Arial, sans-serif",
+            color: "#ffffff",
+            stroke: "#000000",
+            strokeThickness: 3,
+            align: "center",
+          },
+        );
         nameText.setOrigin(0.5, 1);
         nameText.setDepth(101);
         nameText.cameraFilter |= this.minimapCam.id;
@@ -750,7 +886,13 @@ export class MainScene extends Phaser.Scene {
       botZombieSeen.add(key);
       let rect = this.botZombieSprites.get(key);
       if (!rect) {
-        rect = this.add.rectangle(bz.x, bz.y, PLAYER_SIZE, PLAYER_SIZE, ZOMBIE_COLOR);
+        rect = this.add.rectangle(
+          bz.x,
+          bz.y,
+          PLAYER_SIZE,
+          PLAYER_SIZE,
+          ZOMBIE_COLOR,
+        );
         rect.setDepth(100);
         this.botZombieSprites.set(key, rect);
       }
@@ -761,7 +903,7 @@ export class MainScene extends Phaser.Scene {
     }
     for (const [key, rect] of this.botZombieSprites) {
       if (!botZombieSeen.has(key)) {
-        if (config?.gameMode === 'survival') {
+        if (config?.gameMode === "survival") {
           const pos = this.prevBotPos.get(key);
           if (pos) this.addBloodDecal(pos.x, pos.y);
         }
@@ -772,7 +914,7 @@ export class MainScene extends Phaser.Scene {
       }
     }
 
-    const isSurvival = config?.gameMode === 'survival';
+    const isSurvival = config?.gameMode === "survival";
     if (isSurvival) {
       for (const p of players) {
         const key = p.identity.toHexString();
@@ -783,7 +925,8 @@ export class MainScene extends Phaser.Scene {
       for (const bz of botZombies) {
         const key = `bot-${bz.id.toString()}`;
         const prev = this.prevBotHealth.get(key);
-        if (prev !== undefined && bz.health < prev) this.addBloodDecal(bz.x, bz.y);
+        if (prev !== undefined && bz.health < prev)
+          this.addBloodDecal(bz.x, bz.y);
         this.prevBotHealth.set(key, bz.health);
       }
       this.healthBarGraphics.setVisible(true);
@@ -796,7 +939,9 @@ export class MainScene extends Phaser.Scene {
     }
 
     // Nudge other sprites away from local player so they don't clip (client-side display only)
-    const localSprite = this.localIdentityHex ? this.playerSprites.get(this.localIdentityHex) : null;
+    const localSprite = this.localIdentityHex
+      ? this.playerSprites.get(this.localIdentityHex)
+      : null;
     if (localSprite) {
       const lx = localSprite.x;
       const ly = localSprite.y;
@@ -828,14 +973,23 @@ export class MainScene extends Phaser.Scene {
       }
     }
 
-    const localPlayer = this.localIdentityHex ? players.find((p) => p.identity.toHexString() === this.localIdentityHex) : null;
+    const localPlayer = this.localIdentityHex
+      ? players.find((p) => p.identity.toHexString() === this.localIdentityHex)
+      : null;
     const now = this.time.now;
     if (this.muzzleFlashGraphics) {
       if (now < this.muzzleFlashUntil) {
         this.muzzleFlashGraphics.setVisible(true);
         this.muzzleFlashGraphics.clear();
-        this.muzzleFlashGraphics.fillStyle(0xffcc44, 0.7 - (this.muzzleFlashUntil - now) / 80 * 0.5);
-        this.muzzleFlashGraphics.fillCircle(this.muzzleFlashX, this.muzzleFlashY, 18);
+        this.muzzleFlashGraphics.fillStyle(
+          0xffcc44,
+          0.7 - ((this.muzzleFlashUntil - now) / 80) * 0.5,
+        );
+        this.muzzleFlashGraphics.fillCircle(
+          this.muzzleFlashX,
+          this.muzzleFlashY,
+          18,
+        );
       } else {
         this.muzzleFlashGraphics.setVisible(false);
       }
@@ -844,7 +998,10 @@ export class MainScene extends Phaser.Scene {
       if (now < this.bulletTracerUntil) {
         this.bulletTracerGraphics.setVisible(true);
         this.bulletTracerGraphics.clear();
-        const tracerAlpha = Math.max(0, 1 - (now - (this.bulletTracerUntil - 120)) / 120);
+        const tracerAlpha = Math.max(
+          0,
+          1 - (now - (this.bulletTracerUntil - 120)) / 120,
+        );
         this.bulletTracerGraphics.lineStyle(4, 0xffdd66, tracerAlpha);
         this.bulletTracerGraphics.lineBetween(
           this.bulletTracerFrom.x,
@@ -856,12 +1013,19 @@ export class MainScene extends Phaser.Scene {
         this.bulletTracerGraphics.setVisible(false);
       }
     }
-    if (this.gunGraphics && config?.gameMode === 'survival' && localPlayer && localSprite && localPlayer.health > 0) {
+    if (
+      this.gunGraphics &&
+      config?.gameMode === "survival" &&
+      localPlayer &&
+      localSprite &&
+      localPlayer.health > 0
+    ) {
       let ux: number;
       let uy: number;
       const joystickAim =
         this.fireJoystick?.isActive() &&
-        (this.fireJoystick.getDirX() !== 0 || this.fireJoystick.getDirY() !== 0);
+        (this.fireJoystick.getDirX() !== 0 ||
+          this.fireJoystick.getDirY() !== 0);
       if (joystickAim && this.fireJoystick) {
         const jx = this.fireJoystick.getDirX();
         const jy = this.fireJoystick.getDirY();

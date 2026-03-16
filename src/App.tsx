@@ -6,6 +6,7 @@ import { setConnection, setGameState, setLocalIdentity } from './game/stdbBridge
 import { createGameConfig } from './game/config';
 import Phaser from 'phaser';
 import { HUD, fireBoostActivated } from './components/HUD';
+import { DonationPanel } from './components/DonationPanel';
 import { useProximityVoice } from './voice/useProximityVoice';
 
 function App() {
@@ -214,6 +215,7 @@ function App() {
             </button>
           </div>
         </div>
+        <DonationPanel />
       </div>
     );
   }

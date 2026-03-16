@@ -2,7 +2,6 @@ import React, { useState, useEffect, useRef } from "react";
 import type { Player, GameConfig, BotZombie } from "../module_bindings/types";
 import type { Identity } from "spacetimedb";
 import type { DbConnection } from "../module_bindings";
-import { DonationPanel } from "./DonationPanel";
 
 const ROUND_RESET_DELAY_MICROS = 10_000_000n; // 10 seconds
 const ROUND_DURATION_MICROS = 3n * 60n * 1_000_000n; // 3 minutes
@@ -359,8 +358,6 @@ export function HUD({
           </ol>
         </div>
       )}
-
-      <DonationPanel />
 
       {pingMs != null && (
         <div className="hud-ping" aria-label={`Network latency ${pingMs} ms`}>

@@ -57,9 +57,14 @@ export class VirtualJoystick {
 
   /** Activation zone: bottom half of the screen, right half. */
   private isInBottomRight(ptr: Phaser.Input.Pointer): boolean {
+    return this.isInZone(ptr.x, ptr.y);
+  }
+
+  /** Whether (screenX, screenY) is in the movement joystick zone (so it doesn't trigger shoot). */
+  isInZone(screenX: number, screenY: number): boolean {
     const w = this.scene.scale.width;
     const h = this.scene.scale.height;
-    return ptr.x > w * 0.5 && ptr.y > h * 0.5;
+    return screenX > w * 0.5 && screenY > h * 0.5;
   }
 
   private bindEvents(): void {

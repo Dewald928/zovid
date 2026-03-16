@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { getConnection, getGameState, getLocalIdentity } from '../stdbBridge';
 import { VirtualJoystick } from '../VirtualJoystick';
+import { FireJoystick } from '../FireJoystick';
 import { fireBoostActivated } from '../../components/HUD';
 
 const PLAYER_SIZE = 32;
@@ -50,6 +51,7 @@ export class MainScene extends Phaser.Scene {
   private lastObstacleIdSig = '';
   private lastRoundNumber: string = '';
   private joystick: VirtualJoystick | null = null;
+  private fireJoystick: FireJoystick | null = null;
   // Survival mode: health bars, blood decals, muzzle flash
   private healthBarGraphics!: Phaser.GameObjects.Graphics;
   private bloodGraphics!: Phaser.GameObjects.Graphics;
@@ -73,10 +75,6 @@ export class MainScene extends Phaser.Scene {
   private static readonly GUN_BARREL_LENGTH = 22;
   private static readonly GUN_BARREL_THICKNESS = 5;
   private static readonly WEAPON_COOLDOWN_MS = 400;
-  static readonly SHOOT_DOWN_EVENT = 'zovid-shoot-down';
-  static readonly SHOOT_UP_EVENT = 'zovid-shoot-up';
-
-  private shootButtonHeld = false;
   private canvasShootHeld = false;
   private lastShotTime = 0;
   private lastAimWorld = { x: 0, y: 0 };
@@ -312,28 +310,21 @@ export class MainScene extends Phaser.Scene {
 
     if (VirtualJoystick.isTouchDevice()) {
       this.joystick = new VirtualJoystick(this);
+      this.fireJoystick = new FireJoystick(this);
       this.setupTouchBoostZone();
       this.setupNativeTouchBoostFallback();
     }
 
     // Survival: fire on click/tap and hold mouse to shoot continuously (aim at pointer)
     this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
+      if (this.fireJoystick?.isInZone(pointer.x, pointer.y)) return;
+      if (this.joystick?.isInZone(pointer.x, pointer.y)) return;
       const { config } = getGameState();
       if (config?.gameMode === 'survival') this.canvasShootHeld = true;
       this.tryFireAtWorld(pointer.x, pointer.y);
     });
     this.input.on('pointerup', () => { this.canvasShootHeld = false; });
     this.input.on('pointerout', () => { this.canvasShootHeld = false; });
-
-    // Hold-to-shoot: listen for shoot button (HUD) held state (mobile)
-    const onShootDown = () => { this.shootButtonHeld = true; };
-    const onShootUp = () => { this.shootButtonHeld = false; };
-    window.addEventListener(MainScene.SHOOT_DOWN_EVENT, onShootDown);
-    window.addEventListener(MainScene.SHOOT_UP_EVENT, onShootUp);
-    this.events.once(Phaser.Scenes.Events.DESTROY, () => {
-      window.removeEventListener(MainScene.SHOOT_DOWN_EVENT, onShootDown);
-      window.removeEventListener(MainScene.SHOOT_UP_EVENT, onShootUp);
-    });
   }
 
   private tryFireAtWorld(screenX: number, screenY: number): void {
@@ -367,7 +358,7 @@ export class MainScene extends Phaser.Scene {
     this.lastShotTime = this.time.now;
   }
 
-  private tryFireFromButton(): void {
+  private tryFireInDirection(dirX: number, dirY: number): void {
     const { players, config } = getGameState();
     const conn = getConnection();
     const localHex = getLocalIdentity();
@@ -376,26 +367,12 @@ export class MainScene extends Phaser.Scene {
     const nowMicros = BigInt(Date.now()) * 1000n;
     if (nowMicros < me.weaponCooldownUntilMicros) return;
 
-    let targetX: number;
-    let targetY: number;
-    if (this.lastAimSet) {
-      targetX = this.lastAimWorld.x;
-      targetY = this.lastAimWorld.y;
-    } else {
-      const dx = me.dirX;
-      const dy = me.dirY;
-      const len = Math.sqrt(dx * dx + dy * dy) || 1;
-      const ux = len > 1e-6 ? dx / len : 1;
-      const uy = len > 1e-6 ? dy / len : 0;
-      targetX = me.x + ux * MainScene.WEAPON_RANGE_VISUAL;
-      targetY = me.y + uy * MainScene.WEAPON_RANGE_VISUAL;
-    }
+    const len = Math.sqrt(dirX * dirX + dirY * dirY) || 1;
+    const ux = dirX / len;
+    const uy = dirY / len;
+    const targetX = me.x + ux * MainScene.WEAPON_RANGE_VISUAL;
+    const targetY = me.y + uy * MainScene.WEAPON_RANGE_VISUAL;
 
-    const dx = targetX - me.x;
-    const dy = targetY - me.y;
-    const len = Math.sqrt(dx * dx + dy * dy) || 1;
-    const ux = dx / len;
-    const uy = dy / len;
     this.muzzleFlashX = me.x + ux * MainScene.WEAPON_TIP_OFFSET;
     this.muzzleFlashY = me.y + uy * MainScene.WEAPON_TIP_OFFSET;
     this.muzzleFlashUntil = this.time.now + 80;
@@ -641,8 +618,11 @@ export class MainScene extends Phaser.Scene {
       conn.reducers.useZombieAbility({});
     }
 
-    // Hold-to-shoot (survival): fire at cooldown rate while mouse or shoot button is held
-    const shootHeld = this.shootButtonHeld || this.canvasShootHeld;
+    // Hold-to-shoot (survival): fire at cooldown rate while mouse or fire joystick is held
+    const fireJoystickActive =
+      this.fireJoystick?.isActive() &&
+      (this.fireJoystick.getDirX() !== 0 || this.fireJoystick.getDirY() !== 0);
+    const shootHeld = this.canvasShootHeld || fireJoystickActive;
     if (
       config?.gameMode === 'survival' &&
       config?.roundActive &&
@@ -657,8 +637,8 @@ export class MainScene extends Phaser.Scene {
         if (this.canvasShootHeld) {
           const ptr = this.input.activePointer;
           this.tryFireAtWorld(ptr.x, ptr.y);
-        } else {
-          this.tryFireFromButton();
+        } else if (fireJoystickActive && this.fireJoystick) {
+          this.tryFireInDirection(this.fireJoystick.getDirX(), this.fireJoystick.getDirY());
         }
         this.lastShotTime = this.time.now;
       }
@@ -877,13 +857,26 @@ export class MainScene extends Phaser.Scene {
       }
     }
     if (this.gunGraphics && config?.gameMode === 'survival' && localPlayer && localSprite && localPlayer.health > 0) {
-      const ptr = this.input.activePointer;
-      const world = this.cameras.main.getWorldPoint(ptr.x, ptr.y);
-      let dx = world.x - localSprite.x;
-      let dy = world.y - localSprite.y;
-      const len = Math.sqrt(dx * dx + dy * dy) || 1;
-      const ux = dx / len;
-      const uy = dy / len;
+      let ux: number;
+      let uy: number;
+      const joystickAim =
+        this.fireJoystick?.isActive() &&
+        (this.fireJoystick.getDirX() !== 0 || this.fireJoystick.getDirY() !== 0);
+      if (joystickAim && this.fireJoystick) {
+        const jx = this.fireJoystick.getDirX();
+        const jy = this.fireJoystick.getDirY();
+        const len = Math.sqrt(jx * jx + jy * jy) || 1;
+        ux = jx / len;
+        uy = jy / len;
+      } else {
+        const ptr = this.input.activePointer;
+        const world = this.cameras.main.getWorldPoint(ptr.x, ptr.y);
+        let dx = world.x - localSprite.x;
+        let dy = world.y - localSprite.y;
+        const len = Math.sqrt(dx * dx + dy * dy) || 1;
+        ux = dx / len;
+        uy = dy / len;
+      }
       const tipX = localSprite.x + ux * MainScene.GUN_BARREL_LENGTH;
       const tipY = localSprite.y + uy * MainScene.GUN_BARREL_LENGTH;
       this.gunGraphics.setVisible(true);

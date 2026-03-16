@@ -51,21 +51,32 @@ export const init = spacetimedb.init((ctx) => {
   }
 });
 
+const ROOM_ID_LOBBY = 0n;
+
 export const onConnect = spacetimedb.clientConnected((ctx) => {
   if (ctx.db.Player.identity.find(ctx.sender)) return;
   const config = ctx.db.GameConfig.id.find(0n);
   const mapW = config?.mapWidth ?? BASE_MAP_SIZE;
   const mapH = config?.mapHeight ?? BASE_MAP_SIZE;
   const seed = ctx.sender.toHexString();
+  // First player in lobby (room 0) is zombie; use index, no full table scan
+  const playersInLobby = [...ctx.db.Player.player_room_id.filter(ROOM_ID_LOBBY)];
   ctx.db.Player.insert({
     identity: ctx.sender,
+    roomId: ROOM_ID_LOBBY,
     x: deterministicHash(seed) * (mapW - 100) + 50,
     y: deterministicHash(seed + 'y') * (mapH - 100) + 50,
     dirX: 0,
     dirY: 0,
-    isZombie: [...ctx.db.Player.iter()].length === 0,
+    isZombie: playersInLobby.length === 0,
+    isBot: false,
     name: 'Player',
     score: 0n,
+    speedBoostUntilMicros: 0n,
+    abilityCooldownUntilMicros: 0n,
+    weaponCooldownUntilMicros: 0n,
+    health: 100,
+    maxHealth: 100,
   });
 });
 

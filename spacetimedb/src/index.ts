@@ -34,23 +34,22 @@ const SURVIVAL_SPAWN_BASE_INTERVAL_MICROS = 4n * 1_000_000n; // 4s at start
 const SURVIVAL_SPAWN_MIN_INTERVAL_MICROS = 800_000n; // 0.8s min
 const SURVIVAL_SPAWN_RAMP_MICROS_PER_SEC = 80_000n;
 
-// Room-scoped queries: use index when runtime exposes it, else fall back to iter + filter
+// Room-scoped queries: index-only (no full table scan). Indexes must exist in schema.
+// Table growth: Obstacles and BotZombies are cleared on round reset; ensure any future
+// temporary data has a similar lifecycle or use scheduled cleanup.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function playersInRoom(ctx: { db: unknown }, roomId: bigint): any[] {
-  const table = (ctx.db as { Player: { iter: () => Iterable<{ roomId: bigint }>; player_room_id?: { filter: (id: bigint) => Iterable<unknown> } } }).Player;
-  if (table?.player_room_id) return [...table.player_room_id.filter(roomId)];
-  return [...table.iter()].filter((p: { roomId: bigint }) => p.roomId === roomId);
+  const table = (ctx.db as { Player: { player_room_id: { filter: (id: bigint) => Iterable<unknown> } } }).Player;
+  return [...table.player_room_id.filter(roomId)];
 }
 function obstaclesInRoom(ctx: { db: unknown }, roomId: bigint): ObstacleRow[] {
-  const table = (ctx.db as { Obstacle: { iter: () => Iterable<ObstacleRow>; obstacle_room_id?: { filter: (id: bigint) => Iterable<ObstacleRow> }; id: { delete: (id: bigint) => void } } }).Obstacle;
-  if (table?.obstacle_room_id) return [...table.obstacle_room_id.filter(roomId)];
-  return [...table.iter()].filter((o) => o.roomId === roomId);
+  const table = (ctx.db as { Obstacle: { obstacle_room_id: { filter: (id: bigint) => Iterable<ObstacleRow> } } }).Obstacle;
+  return [...table.obstacle_room_id.filter(roomId)];
 }
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function botZombiesInRoom(ctx: { db: unknown }, roomId: bigint): any[] {
-  const table = (ctx.db as { BotZombie: { iter: () => Iterable<{ roomId: bigint }>; bot_zombie_room_id?: { filter: (id: bigint) => Iterable<unknown> } } }).BotZombie;
-  if (table?.bot_zombie_room_id) return [...table.bot_zombie_room_id.filter(roomId)];
-  return [...table.iter()].filter((b: { roomId: bigint }) => b.roomId === roomId);
+  const table = (ctx.db as { BotZombie: { bot_zombie_room_id: { filter: (id: bigint) => Iterable<unknown> } } }).BotZombie;
+  return [...table.bot_zombie_room_id.filter(roomId)];
 }
 
 // Vs bots: zombie spawn ramp (deterministic)

@@ -47,6 +47,10 @@ export class MainScene extends Phaser.Scene {
   private localIdentityHex: string | null = null;
   private lastMapW = 0;
   private lastMapH = 0;
+  private lastMmX = -1;
+  private lastMmY = -1;
+  private lastMmSize = -1;
+  private lastMinimapVisible = false;
   private lastObstacleCount = -1;
   private lastObstacleIdSig = "";
   private lastRoundNumber: string = "";
@@ -79,6 +83,18 @@ export class MainScene extends Phaser.Scene {
   private lastShotTime = 0;
   private lastAimWorld = { x: 0, y: 0 };
   private lastAimSet = false;
+  private playerRectPool: Phaser.GameObjects.Rectangle[] = [];
+  private playerGlowPool: Phaser.GameObjects.Rectangle[] = [];
+  private playerNamePool: Phaser.GameObjects.Text[] = [];
+  private botRectPool: Phaser.GameObjects.Rectangle[] = [];
+  private lastGunVisible = false;
+  private lastGunUx = 0;
+  private lastGunUy = 0;
+  private lastGunLocalX = 0;
+  private lastGunLocalY = 0;
+  private lastBloodDecalsLength = -1;
+  private lastBloodRedrawTime = 0;
+  private readonly BLOOD_REDRAW_INTERVAL_MS = 100;
 
   constructor() {
     super({ key: "MainScene" });
@@ -647,7 +663,26 @@ export class MainScene extends Phaser.Scene {
     this.minimapCam.centerOn(mapW / 2, mapH / 2);
     this.minimapCam.setZoom(mmSize / Math.max(mapW, mapH));
     this.minimapCam.setPosition(mmX, mmY);
-    this.drawMinimapBorder(mmX, mmY, mmSize, mmPad);
+    const meForMinimap = this.localIdentityHex
+      ? players.find((p) => p.identity.toHexString() === this.localIdentityHex)
+      : null;
+    const minimapVisible = meForMinimap?.isZombie ?? false;
+    const minimapLayoutChanged =
+      mmX !== this.lastMmX ||
+      mmY !== this.lastMmY ||
+      mmSize !== this.lastMmSize ||
+      mapW !== this.lastMapW ||
+      mapH !== this.lastMapH ||
+      minimapVisible !== this.lastMinimapVisible;
+    if (minimapVisible && minimapLayoutChanged) {
+      this.drawMinimapBorder(mmX, mmY, mmSize, mmPad);
+      this.lastMmX = mmX;
+      this.lastMmY = mmY;
+      this.lastMmSize = mmSize;
+      this.lastMinimapVisible = minimapVisible;
+    } else if (!minimapVisible) {
+      this.lastMinimapVisible = false;
+    }
 
     if (mapW !== this.lastMapW || mapH !== this.lastMapH) {
       this.lastMapW = mapW;
@@ -775,22 +810,29 @@ export class MainScene extends Phaser.Scene {
       seen.add(key);
       let rect = this.playerSprites.get(key);
       if (!rect) {
-        rect = this.add.rectangle(
-          p.x,
-          p.y,
-          PLAYER_SIZE,
-          PLAYER_SIZE,
-          p.isZombie ? ZOMBIE_COLOR : HUMAN_COLOR,
-        );
+        rect =
+          this.playerRectPool.length > 0
+            ? this.playerRectPool.pop()!
+            : this.add.rectangle(0, 0, PLAYER_SIZE, PLAYER_SIZE, 0);
+        rect.setVisible(true);
+        rect.setActive(true);
+        rect.setPosition(p.x, p.y);
         rect.setDepth(100);
+        rect.setFillStyle(p.isZombie ? ZOMBIE_COLOR : HUMAN_COLOR);
         this.playerSprites.set(key, rect);
-        const glow = this.add.rectangle(
-          p.x,
-          p.y,
-          ZOMBIE_BOOST_GLOW_SIZE,
-          ZOMBIE_BOOST_GLOW_SIZE,
-          ZOMBIE_BOOST_GLOW_COLOR,
-        );
+        let glow =
+          this.playerGlowPool.length > 0
+            ? this.playerGlowPool.pop()!
+            : this.add.rectangle(
+                0,
+                0,
+                ZOMBIE_BOOST_GLOW_SIZE,
+                ZOMBIE_BOOST_GLOW_SIZE,
+                ZOMBIE_BOOST_GLOW_COLOR,
+              );
+        glow.setVisible(true);
+        glow.setActive(true);
+        glow.setPosition(p.x, p.y);
         glow.setDepth(99);
         glow.setVisible(false);
         this.playerBoostGlows.set(key, glow);
@@ -840,19 +882,19 @@ export class MainScene extends Phaser.Scene {
       let nameText = this.playerNames.get(key);
       const displayName = p.name || "Player";
       if (!nameText) {
-        nameText = this.add.text(
-          rect.x,
-          rect.y - PLAYER_SIZE - 4,
-          displayName,
-          {
-            fontSize: "12px",
-            fontFamily: "Arial, sans-serif",
-            color: "#ffffff",
-            stroke: "#000000",
-            strokeThickness: 3,
-            align: "center",
-          },
-        );
+        nameText =
+          this.playerNamePool.length > 0
+            ? this.playerNamePool.pop()!
+            : this.add.text(0, 0, displayName, {
+                fontSize: "12px",
+                fontFamily: "Arial, sans-serif",
+                color: "#ffffff",
+                stroke: "#000000",
+                strokeThickness: 3,
+                align: "center",
+              });
+        nameText.setVisible(true);
+        nameText.setActive(true);
         nameText.setOrigin(0.5, 1);
         nameText.setDepth(101);
         nameText.cameraFilter |= this.minimapCam.id;
@@ -865,16 +907,22 @@ export class MainScene extends Phaser.Scene {
     }
     for (const [key, rect] of this.playerSprites) {
       if (!seen.has(key)) {
-        rect.destroy();
+        rect.setVisible(false);
+        rect.setActive(false);
+        this.playerRectPool.push(rect);
         this.playerSprites.delete(key);
         const boostGlow = this.playerBoostGlows.get(key);
         if (boostGlow) {
-          boostGlow.destroy();
+          boostGlow.setVisible(false);
+          boostGlow.setActive(false);
+          this.playerGlowPool.push(boostGlow);
           this.playerBoostGlows.delete(key);
         }
         const nameText = this.playerNames.get(key);
         if (nameText) {
-          nameText.destroy();
+          nameText.setVisible(false);
+          nameText.setActive(false);
+          this.playerNamePool.push(nameText);
           this.playerNames.delete(key);
         }
       }
@@ -886,14 +934,15 @@ export class MainScene extends Phaser.Scene {
       botZombieSeen.add(key);
       let rect = this.botZombieSprites.get(key);
       if (!rect) {
-        rect = this.add.rectangle(
-          bz.x,
-          bz.y,
-          PLAYER_SIZE,
-          PLAYER_SIZE,
-          ZOMBIE_COLOR,
-        );
+        rect =
+          this.botRectPool.length > 0
+            ? this.botRectPool.pop()!
+            : this.add.rectangle(0, 0, PLAYER_SIZE, PLAYER_SIZE, ZOMBIE_COLOR);
+        rect.setVisible(true);
+        rect.setActive(true);
+        rect.setPosition(bz.x, bz.y);
         rect.setDepth(100);
+        rect.setFillStyle(ZOMBIE_COLOR);
         this.botZombieSprites.set(key, rect);
       }
       rect.x = Phaser.Math.Linear(rect.x, bz.x, LERP);
@@ -909,7 +958,9 @@ export class MainScene extends Phaser.Scene {
         }
         this.prevBotHealth.delete(key);
         this.prevBotPos.delete(key);
-        rect.destroy();
+        rect.setVisible(false);
+        rect.setActive(false);
+        this.botRectPool.push(rect);
         this.botZombieSprites.delete(key);
       }
     }
@@ -932,10 +983,20 @@ export class MainScene extends Phaser.Scene {
       this.healthBarGraphics.setVisible(true);
       this.bloodGraphics.setVisible(true);
       this.drawHealthBars(players, botZombies);
-      this.drawBloodDecals();
+      const bloodDecalsChanged =
+        this.bloodDecals.length !== this.lastBloodDecalsLength;
+      const bloodFadeTick =
+        this.time.now - this.lastBloodRedrawTime >=
+        this.BLOOD_REDRAW_INTERVAL_MS;
+      if (bloodDecalsChanged || bloodFadeTick) {
+        this.drawBloodDecals();
+        this.lastBloodDecalsLength = this.bloodDecals.length;
+        this.lastBloodRedrawTime = this.time.now;
+      }
     } else {
       this.healthBarGraphics.setVisible(false);
       this.bloodGraphics.setVisible(false);
+      this.lastBloodDecalsLength = -1;
     }
 
     // Nudge other sprites away from local player so they don't clip (client-side display only)
@@ -958,12 +1019,18 @@ export class MainScene extends Phaser.Scene {
       }
     }
 
-    // Nudge bot zombie sprites apart from each other so they don't clip
+    // Nudge bot zombie sprites apart from each other so they don't clip.
+    // Only consider pairs within NUDGE_CHECK_DIST to avoid O(bots²) work for distant bots.
+    const NUDGE_CHECK_DIST = MainScene.MIN_CENTER_DIST * 1.5;
+    const NUDGE_CHECK_DIST_SQ = NUDGE_CHECK_DIST * NUDGE_CHECK_DIST;
     const botRects = [...this.botZombieSprites.values()];
     for (let i = 0; i < botRects.length; i++) {
+      const a = botRects[i];
       for (let j = i + 1; j < botRects.length; j++) {
-        const a = botRects[i];
         const b = botRects[j];
+        const dx = a.x - b.x;
+        const dy = a.y - b.y;
+        if (dx * dx + dy * dy > NUDGE_CHECK_DIST_SQ) continue;
         const nudgedA = MainScene.nudgeApart(a.x, a.y, b.x, b.y);
         const nudgedB = MainScene.nudgeApart(b.x, b.y, a.x, a.y);
         a.x = nudgedA.x;
@@ -1041,16 +1108,43 @@ export class MainScene extends Phaser.Scene {
         ux = dx / len;
         uy = dy / len;
       }
-      const tipX = localSprite.x + ux * MainScene.GUN_BARREL_LENGTH;
-      const tipY = localSprite.y + uy * MainScene.GUN_BARREL_LENGTH;
-      this.gunGraphics.setVisible(true);
-      this.gunGraphics.clear();
-      this.gunGraphics.lineStyle(MainScene.GUN_BARREL_THICKNESS, 0x3a3530, 1);
-      this.gunGraphics.lineBetween(localSprite.x, localSprite.y, tipX, tipY);
-      this.gunGraphics.lineStyle(2, 0x1a1816, 1);
-      this.gunGraphics.lineBetween(localSprite.x, localSprite.y, tipX, tipY);
+      const gunVisible = true;
+      const gunDirty =
+        !this.lastGunVisible ||
+        this.lastGunUx !== ux ||
+        this.lastGunUy !== uy ||
+        this.lastGunLocalX !== localSprite.x ||
+        this.lastGunLocalY !== localSprite.y;
+      if (gunDirty) {
+        this.lastGunVisible = gunVisible;
+        this.lastGunUx = ux;
+        this.lastGunUy = uy;
+        this.lastGunLocalX = localSprite.x;
+        this.lastGunLocalY = localSprite.y;
+        const tipX = localSprite.x + ux * MainScene.GUN_BARREL_LENGTH;
+        const tipY = localSprite.y + uy * MainScene.GUN_BARREL_LENGTH;
+        this.gunGraphics.setVisible(true);
+        this.gunGraphics.clear();
+        this.gunGraphics.lineStyle(MainScene.GUN_BARREL_THICKNESS, 0x3a3530, 1);
+        this.gunGraphics.lineBetween(
+          localSprite.x,
+          localSprite.y,
+          tipX,
+          tipY,
+        );
+        this.gunGraphics.lineStyle(2, 0x1a1816, 1);
+        this.gunGraphics.lineBetween(
+          localSprite.x,
+          localSprite.y,
+          tipX,
+          tipY,
+        );
+      }
     } else if (this.gunGraphics) {
-      this.gunGraphics.setVisible(false);
+      if (this.lastGunVisible) {
+        this.lastGunVisible = false;
+        this.gunGraphics.setVisible(false);
+      }
     }
     if (localPlayer && localSprite) {
       this.cameras.main.centerOn(localSprite.x, localSprite.y);

@@ -43,6 +43,7 @@ function useAbilityBar(active: boolean) {
   const [isBoosting, setIsBoosting] = useState(false);
   const [isReady, setIsReady] = useState(true);
   const activatedAtRef = useRef<number | null>(null);
+  const prevRef = useRef({ fill: 1, isBoosting: false, isReady: true });
 
   useEffect(() => {
     if (!active) return;
@@ -58,26 +59,40 @@ function useAbilityBar(active: boolean) {
     let rafId: number;
     const loop = () => {
       const t = activatedAtRef.current;
+      let nextFill: number;
+      let nextBoosting: boolean;
+      let nextReady: boolean;
       if (t == null) {
-        setFill(1);
-        setIsBoosting(false);
-        setIsReady(true);
+        nextFill = 1;
+        nextBoosting = false;
+        nextReady = true;
       } else {
         const elapsed = performance.now() - t;
         if (elapsed < BOOST_DURATION_MS) {
-          setFill(1 - elapsed / BOOST_DURATION_MS);
-          setIsBoosting(true);
-          setIsReady(false);
+          nextFill = 1 - elapsed / BOOST_DURATION_MS;
+          nextBoosting = true;
+          nextReady = false;
         } else if (elapsed < COOLDOWN_DURATION_MS) {
-          setFill((elapsed - BOOST_DURATION_MS) / CHARGE_DURATION_MS);
-          setIsBoosting(false);
-          setIsReady(false);
+          nextFill = (elapsed - BOOST_DURATION_MS) / CHARGE_DURATION_MS;
+          nextBoosting = false;
+          nextReady = false;
         } else {
           activatedAtRef.current = null;
-          setFill(1);
-          setIsBoosting(false);
-          setIsReady(true);
+          nextFill = 1;
+          nextBoosting = false;
+          nextReady = true;
         }
+      }
+      const prev = prevRef.current;
+      if (
+        prev.fill !== nextFill ||
+        prev.isBoosting !== nextBoosting ||
+        prev.isReady !== nextReady
+      ) {
+        prevRef.current = { fill: nextFill, isBoosting: nextBoosting, isReady: nextReady };
+        setFill(nextFill);
+        setIsBoosting(nextBoosting);
+        setIsReady(nextReady);
       }
       rafId = requestAnimationFrame(loop);
     };
